@@ -9,7 +9,7 @@ import { EnvModule } from './config/env.module';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.validator';
 import { APP_GUARD } from '@nestjs/core';
-import { JwtGuard } from './shared/common/guards';
+import { JwtGuard, RolesGuard } from './shared/common/guards';
 import { WalletModule } from './wallet/wallet.module';
 import { TransactionModule } from './transaction/transaction.module';
 
@@ -35,6 +35,10 @@ import { TransactionModule } from './transaction/transaction.module';
     {
       provide: APP_GUARD,
       useClass: JwtGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
     },
   ],
 })

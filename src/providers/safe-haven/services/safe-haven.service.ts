@@ -11,7 +11,6 @@ import {
   transformName,
   extractDataPlanInfoFromName,
   generateBillCode,
-  generateBillSyncHash,
   generateBillVariationCode,
   normalizePlanName,
   computeBillerSortOrder,
@@ -19,7 +18,7 @@ import {
   resolveBillerAmountRange,
   extractCleanPlanInfo,
 } from '../../common/utils';
-import { hashValue, normalizeNaira } from '@/shared/common/utils';
+import { normalizeNaira } from '@/shared/common/utils';
 import { PaginatedResult } from '@/shared/interfaces';
 import { safeHavenRoute } from '../routes';
 import { SafeHavenApiResponse } from '../interfaces';
@@ -117,13 +116,23 @@ export class SafeHavenService {
   async fetchAvailableBills(
     options: PaginationOptions,
   ): Promise<PaginatedResult<ProviderBiller>> {
+    const allBillers = await this.fetchAllAvailableBills();
+    const { page, size } = options;
+    const start = (page - 1) * size;
+    const end = start + size;
+
+    return {
+      data: allBillers.slice(start, end),
+      total: allBillers.length,
+      page,
+      size,
+      hasMore: end < allBillers.length,
+    };
+  }
+
+  async fetchAllAvailableBills(): Promise<ProviderBiller[]> {
     try {
-      const { page, size } = options;
-
       const categoriesWithProducts = await this.fetchAllBillData();
-
-      // return categoriesWithProducts as any;
-
       const allBillers = categoriesWithProducts.map((entry) =>
         this.transformCategoryToBiller(entry),
       );
@@ -131,19 +140,7 @@ export class SafeHavenService {
       this.logger.log(
         `Total billers fetched from Safe Haven: ${allBillers.length}`,
       );
-
-      // Paginate the results
-      const start = (page - 1) * size;
-      const end = start + size;
-      const paginatedData = allBillers.slice(start, end);
-
-      return {
-        data: paginatedData,
-        total: allBillers.length,
-        page,
-        size,
-        hasMore: end < allBillers.length,
-      };
+      return allBillers;
     } catch (error) {
       this.logger.error(
         'Failed to fetch available bills from Safe Haven',
@@ -436,7 +433,6 @@ export class SafeHavenService {
       code: billerCode,
       shortCode,
       logo: serviceCategory.logoUrl,
-      syncHash: hashValue(billerCode),
       description: serviceCategory.description,
       category: billCategory,
       isActive: true,
@@ -542,22 +538,13 @@ export class SafeHavenService {
           ...extractedInfo,
           variantTag,
         });
-        const syncHash = generateBillSyncHash({
-          ...extractedInfo,
-          amount,
-          variationCode,
-        });
 
         return {
-          providerVariationId: hashValue(
-            `${variationCode}-${product.bundleCode}-${amount}`,
-          ),
           providerVariationCode: product.bundleCode,
           variationCode,
           name: normalizePlanName(name),
           amount,
           isAmountFixed: product.isAmountFixed,
-          syncHash,
           currency: 'NGN',
           type: vendType,
           ...extractedInfo,

@@ -62,7 +62,6 @@ export interface ProviderBiller {
   description?: string;
   category: BillCategoryType;
   isActive: boolean;
-  syncHash: string; // For change detection during sync
 
   // Capabilities
   supportsLookup: boolean;
@@ -146,14 +145,8 @@ export interface IProviderBiller {
 }
 
 export type BillerVariantType =
-  | 'DATA'
-  | 'BUNDLE'
-  | 'COMBO'
-  | 'VTU'
-  | 'PREPAID'
-  | 'POSTPAID';
+  'DATA' | 'BUNDLE' | 'COMBO' | 'VTU' | 'PREPAID' | 'POSTPAID';
 export interface ProviderBillerBills {
-  providerVariationId: string;
   providerVariationCode: string;
   variationCode: string;
   name: string;
@@ -164,7 +157,6 @@ export interface ProviderBillerBills {
   currency: string;
   dataAllowanceUnit?: string;
   dataAllowanceValue?: number;
-  syncHash: string;
   smsAllowance?: number;
   voiceMinutes?: number;
   validityUnit?: string;

@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ProvidersService } from './providers.service';
+import { ProviderSyncService } from './provider-sync.service';
 import { SafeHavenModule } from './safe-haven/safe-haven.module';
 
 @Module({
-  providers: [ProvidersService],
+  providers: [ProviderSyncService],
   imports: [SafeHavenModule],
+  exports: [ProviderSyncService],
 })
-
 export class ProvidersModule {}

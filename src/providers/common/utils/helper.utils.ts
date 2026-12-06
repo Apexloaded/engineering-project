@@ -1,6 +1,4 @@
-import type Decimal from 'decimal.js';
-import { ExtractedPlanInfo, ValidityInfo } from '../interfaces';
-import * as crypto from 'crypto';
+import { ValidityInfo } from '../interfaces';
 
 /**
  * Extracts validity information from a data plan name
@@ -175,22 +173,4 @@ export function computeBillerSortOrder(category: string, name: string): number {
     return Number.MAX_SAFE_INTEGER;
   }
   return 0;
-}
-
-export function generateBillSyncHash(
-  data: ExtractedPlanInfo & { amount: Decimal; variationCode: string },
-): string {
-  const {
-    amount,
-    dataAllowanceValue,
-    dataAllowanceUnit,
-    validityValue,
-    validityUnit,
-    voiceMinutes,
-    smsAllowance,
-    variationCode,
-  } = data;
-  const value = `${amount}-${dataAllowanceValue || ''}-${dataAllowanceUnit || ''}-${validityValue || ''}-${validityUnit || ''}-${voiceMinutes || ''}-${smsAllowance || ''}-${variationCode}`;
-  const hash = crypto.createHash('sha256').update(value).digest('hex');
-  return hash;
 }
