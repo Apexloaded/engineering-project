@@ -63,10 +63,9 @@ export const hashValue = (value: string): string => {
   return crypto.createHash('sha256').update(value).digest('hex');
 };
 
-export function generateExternalRef(prefix = 'REF', separator = '-'): string {
+export function generateExternalRef(prefix = 'REF', separator = '-', length = 8): string {
   const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  const length = 8;
   const bytes = crypto.randomBytes(length);
   let randomPart = '';
   for (let i = 0; i < length; i++) {

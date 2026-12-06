@@ -45,6 +45,7 @@ interface PurchaseExecution {
    * moved to PAID on success.
    */
   existingUserBillId?: string;
+  customerReference?: string;
 }
 
 @Injectable()
@@ -55,7 +56,7 @@ export class BillService {
     private prisma: PrismaService,
     private walletService: WalletService,
     private readonly safeHavenService: SafeHavenService,
-  ) {}
+  ) { }
 
   async listBillers(dto: ListBillersDto) {
     const where: Prisma.BillerWhereInput = { isActive: true };
@@ -161,6 +162,7 @@ export class BillService {
       identifier: dto.identifier,
       identifierType: dto.identifierType,
       vendType: dto.vendType,
+      customerReference: dto.reference
     });
   }
 
@@ -174,7 +176,7 @@ export class BillService {
       bill?.id,
     );
     const commissionAmount = this.computeCommission(providerBiller, p.amount);
-    const reference = generateExternalRef('BC', '');
+    const reference = p.customerReference ?? generateExternalRef('BC', '', 16);
 
     // 2. Persist BEFORE moving money, so a crash leaves a PROCESSING row
     //    that reconciliation can find (instead of a debit with no record).
@@ -311,7 +313,7 @@ export class BillService {
           data: { status: BillStatus.PAID },
         }),
       ]);
-    } catch (err) {
+    } catch (err: any) {
       this.logger.error(
         `Provider succeeded but finalization failed for ${reference}`,
         err instanceof Error ? err.stack : String(err),
@@ -470,14 +472,14 @@ export class BillService {
       ...(biller.maxAmount && { maxAmount: biller.maxAmount }),
       ...(biller.hasBills &&
         includeBill && {
-          bills: biller.bills
-            .sort(
-              (a, b) =>
-                parseFloat(a.amount.toString()) -
-                parseFloat(b.amount.toString()),
-            )
-            .map((bill) => this.tranformBill(bill)),
-        }),
+        bills: biller.bills
+          .sort(
+            (a, b) =>
+              parseFloat(a.amount.toString()) -
+              parseFloat(b.amount.toString()),
+          )
+          .map((bill) => this.tranformBill(bill)),
+      }),
     };
   }
 
@@ -489,13 +491,13 @@ export class BillService {
       currencyCode: bill.currencyCode,
       ...(bill.dataAllowanceValue &&
         bill.dataAllowanceUnit && {
-          dataAllowance: `${bill.dataAllowanceValue}${bill.dataAllowanceUnit}`,
-        }),
+        dataAllowance: `${bill.dataAllowanceValue}${bill.dataAllowanceUnit}`,
+      }),
       ...(bill.validityValue &&
         bill.validityUnit && {
-          validity: bill.validityValue,
-          validityUnit: bill.validityUnit,
-        }),
+        validity: bill.validityValue,
+        validityUnit: bill.validityUnit,
+      }),
     };
   }
 }

@@ -399,12 +399,12 @@ export class SafeHavenService {
         let products = Array.isArray(productsResponse?.data)
           ? [...productsResponse.data]
           : [];
-    
+
         if (billCategory === BillCategoryType.ELECTRICITY) {
           const newProducts = this.generateElectricityProducts(serviceCategory);
           products.push(...newProducts);
         }
-    
+
         return {
           serviceCategory,
           billCategory,

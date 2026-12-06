@@ -37,4 +37,8 @@ export class PurchaseBillDto {
   @IsOptional()
   @IsEnum(VendType)
   vendType?: VendType = VendType.PREPAID;
+
+  @IsOptional()
+  @IsString()
+  reference?: string;
 }
