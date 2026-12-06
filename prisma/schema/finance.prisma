@@ -1,0 +1,353 @@
+// ============================================================================
+// DOMAIN: WALLET & FINANCIAL LEDGER (DOUBLE-ENTRY ACCOUNTING)
+// ============================================================================
+// Purpose: Financial transaction management with immutable audit trail
+// Pattern: Command -> Transaction -> Entries (CQRS-inspired)
+// Relationships: User -> UserWallets -> Ledger Entries (via Transactions)
+//                SystemWallet -> Ledger Entries (via Transactions)
+// ============================================================================
+
+/// Represents a user's personal financial account in a specific currency
+/// - Supports multi-currency wallets per user (one wallet per currency)
+/// - Maintains a cached balance for performance (ledger entries are source of truth)
+/// - Enforces daily transaction limits at the application layer
+/// - Supports multiple wallet types (primary, savings, etc.)
+model UserWallet {
+  id     String @id @default(uuid())
+  userId String // Foreign key reference to User (required)
+
+  /// One-to-one relationship to the abstract Account for ledger linking
+  accountId String  @unique
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  /// Wallet type classification (MAIN_WALLET, SAVING_WALLET, etc.)
+  type     UserWalletType @default(MAIN_WALLET)
+  category WalletCategory @default(FIAT)
+
+  /// Cached balance for quick queries (NOT authoritative - recalculated from ledger entries)
+  cachedBalance Decimal  @default(0) @db.Decimal(20, 8)
+  /// Last time the cached balance was synchronized with ledger entries
+  lastSyncedAt  DateTime @default(now())
+
+  /// Current operational status (ACTIVE, FROZEN, or CLOSED)
+  status       WalletStatus @default(ACTIVE)
+  /// Timestamp when the wallet was frozen (if applicable)
+  frozenAt     DateTime?
+  /// Reason for wallet freeze (e.g., compliance hold, fraud investigation)
+  frozenReason String?      @db.Text
+
+  /// Daily debit limit in the wallet's currency (24-hour rolling window)
+  dailyDebitLimit  Decimal @default(1000000) @db.Decimal(20, 2)
+  /// Daily credit limit in the wallet's currency (24-hour rolling window)
+  dailyCreditLimit Decimal @default(5000000) @db.Decimal(20, 2)
+
+  /// ISO 4217 currency code (e.g., USD, NGN, GBP)
+  currencyCode String
+  /// Relationship to the Currency master data
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // RELATIONSHIPS
+  /// Reference to the User who owns this wallet
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Daily transaction limits for rate limiting enforcement
+  dailyLimits DailyLimit[]
+
+  /// Unique constraint: ensures one wallet per user per currency per type
+  @@unique([userId, currencyCode, type], name: "uniq_user_wallet_currency_type")
+  /// Index for fast user wallet lookups
+  @@index([userId], name: "idx_user_wallet_user")
+  /// Index for currency-based queries
+  @@index([currencyCode], name: "idx_user_wallet_currency")
+  /// Index for status-based filtering (e.g., finding frozen wallets)
+  @@index([status], name: "idx_user_wallet_status")
+  @@map("user_wallets")
+}
+
+/// Represents system/platform accounts for reconciliation, fees, and settlements
+/// - Collection wallets receive provider payouts
+/// - Revenue wallets collect platform fees
+/// - Reserve/escrow/settlement wallets manage platform operations
+/// - No direct user ownership
+model SystemWallet {
+  id String @id @default(uuid())
+
+  /// One-to-one relationship to the abstract Account for ledger linking
+  accountId String  @unique
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  /// Type classification for the system wallet
+  type SystemWalletType
+
+  /// Cached balance for quick queries (NOT authoritative - recalculated from ledger entries)
+  cachedBalance Decimal  @default(0) @db.Decimal(20, 8)
+  /// Last time the cached balance was synchronized with ledger entries
+  lastSyncedAt  DateTime @default(now())
+
+  /// For COLLECTION wallets linked to payment providers (e.g., KUDA, SAFE_HAVEN)
+  /// NOTE: Only applicable for type = COLLECTION
+  provider ExternalProvider?
+
+  /// ISO 4217 currency code (e.g., USD, NGN, GBP)
+  currencyCode String
+  /// Relationship to the Currency master data
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  /// Unique constraint: ensures one wallet per type/provider/currency combination
+  /// COLLECTION wallets are unique per (provider, currency)
+  /// Other system wallets are unique per (type, currency)
+  @@unique([type, currencyCode, provider], name: "uniq_system_wallet_type_currency")
+  /// Index for type-based lookups (COLLECTION, PLATFORM_FEE, etc.)
+  @@index([type], name: "idx_system_wallet_type")
+  /// Index for currency-based queries
+  @@index([currencyCode], name: "idx_system_wallet_currency")
+  /// Index for finding collection wallets by provider
+  @@index([provider], name: "idx_system_wallet_provider")
+  @@map("system_wallets")
+}
+
+/// Abstract account representing either a UserWallet or SystemWallet
+/// Provides a single point for double-entry bookkeeping relationships
+/// - Ledger entries reference Account, which polymorphically references the actual wallet
+/// - Maintains currency and type information for validation
+model Account {
+  id String @id @default(uuid())
+
+  /// Discriminator: tells us if this account backs a UserWallet or SystemWallet
+  type WalletAccountType
+
+  /// ISO 4217 currency code
+  currencyCode String
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  // POLYMORPHIC RELATIONS
+  /// Populated only if type = USER_WALLET
+  userWallet   UserWallet?
+  userWalletId String?     @unique
+
+  /// Populated only if type = SYSTEM_WALLET
+  systemWallet   SystemWallet?
+  systemWalletId String?       @unique
+
+  // LEDGER RELATIONS
+  /// All ledger entries where this account is the debit source
+  debitEntries  LedgerEntry[] @relation("DebitAccount")
+  /// All ledger entries where this account is the credit destination
+  creditEntries LedgerEntry[] @relation("CreditAccount")
+
+  @@index([type], name: "idx_account_type")
+  @@index([currencyCode], name: "idx_account_currency")
+  @@map("accounts")
+}
+
+enum WalletAccountType {
+  USER_WALLET
+  SYSTEM_WALLET
+}
+
+/// User wallet operational states
+enum WalletStatus {
+  /// Wallet is active and available for transactions
+  ACTIVE
+  /// Wallet is suspended due to compliance, fraud, or security concerns (temporary hold)
+  FROZEN
+  /// Wallet is permanently closed and cannot be reactivated
+  CLOSED
+}
+
+/// System wallet types — platform accounts for operations, fees, and settlements
+enum SystemWalletType {
+  /// Receives net settled funds from payment providers (e.g., SafeHaven virtual account inflows)
+  /// One per provider per currency per environment
+  COLLECTION
+
+  /// Absorbs costs the platform chooses to bear on behalf of users
+  /// e.g., SafeHaven VA processing fees, provider charges passed through to the platform
+  /// Debit this account when the platform covers a fee the user would otherwise pay
+  PROVIDER_FEE_EXPENSE
+
+  /// Revenue wallet — collects fees the platform charges users
+  /// e.g., withdrawal fees, service charges, commissions earned
+  /// Opposite of PROVIDER_FEE_EXPENSE: money coming IN to the platform
+  PLATFORM_REVENUE
+
+  /// Operational reserve for liquidity and float management
+  PLATFORM_RESERVE
+
+  /// Holds funds for disputed transactions pending resolution
+  ESCROW
+
+  /// Reconciliation wallet for provider payouts and settlements
+  SETTLEMENT
+
+  /// Pass-through wallet for bill payments
+  /// Funds are never owned by the platform — collected from users and forwarded to billers
+  BILLER
+
+  /// Temporary holding for transactions in uncertain states
+  /// e.g., provider confirmation pending, webhook not yet received
+  SUSPENSE
+}
+
+/// User wallet types — classifications for user-owned accounts
+enum UserWalletType {
+  /// Primary wallet for user funds (one per currency)
+  MAIN_WALLET
+
+  /// Optional savings wallet for budgeting features (one per currency)
+  SAVING_WALLET
+}
+
+/// Wallet classification by Asset Type
+enum WalletCategory {
+  /// Wallet for holding fiat currencies (e.g., USD, NGN)
+  FIAT
+
+  /// Wallet for holding cryptocurrencies (e.g., BTC, ETH)
+  CRYPTO
+}
+
+/// Immutable transaction records that group related double-entry bookkeeping entries
+/// - Write-only model (no updates after creation)
+/// - Implements double-entry accounting: LedgerTransaction -> LedgerEntries
+/// - Maintains idempotency to prevent duplicate transaction processing
+/// - Supports reversal chain for auditing refunds and corrections
+/// - Status flow: PENDING -> PROCESSING -> COMPLETED (or FAILED)
+model LedgerTransaction {
+  id String @id @default(uuid())
+
+  /// Classification of the transaction (e.g., TRANSFER, TOP_UP, WITHDRAWAL, FEE)
+  transactionType TransactionType
+  /// Current processing status of the transaction
+  status          TransactionStatus @default(PENDING)
+
+  /// Optional external command identifier for transaction traceability
+  walletCommandId String?
+
+  /// If this transaction was reversed, points to the reversal transaction
+  reversedByTransactionId String?            @unique
+  /// Relationship to the transaction that reversed this one
+  reversedByTransaction LedgerTransaction? @relation("TransactionReversal", fields: [reversedByTransactionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  /// Relationship from a reversal to the transaction it reversed
+  reversesTransaction LedgerTransaction? @relation("TransactionReversal")
+
+  /// Total transaction amount (sum of all debit/credit entries)
+  totalAmount  Decimal  @db.Decimal(20, 8)
+  /// ISO 4217 currency code for the transaction
+  currencyCode String
+  /// Relationship to the Currency master data
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  /// Unique idempotency key for preventing duplicate processing
+  /// Generated from: userId + action + timestamp + nonce
+  idempotencyKey String @unique
+
+  /// Additional context stored as JSON for provider-specific or extension data
+  metadata      Json?
+  /// Reason for transaction failure (e.g., insufficient funds, validation error)
+  failureReason String? @db.Text
+
+  /// Timestamp when transaction reached COMPLETED status
+  completedAt DateTime?
+  /// Timestamp when transaction reached FAILED status
+  failedAt    DateTime?
+
+  // RELATIONSHIPS
+  /// All debit/credit entries that comprise this transaction
+  entries LedgerEntry[]
+
+  /// Index for efficient status filtering
+  @@index([status], name: "idx_txn_status")
+  /// Index for transaction type queries (e.g., finding all withdrawals)
+  @@index([transactionType], name: "idx_txn_type")
+  /// Index for currency-based aggregations
+  @@index([currencyCode], name: "idx_txn_currency")
+  /// Index for idempotency checks (unique constraint provides indexing too)
+  @@index([idempotencyKey], name: "idx_txn_idempotency")
+  @@map("ledger_transactions")
+}
+
+/// Double-entry bookkeeping ledger entries implementing the fundamental accounting equation
+/// - Each transaction always has balanced debits and credits
+/// - Immutable records (never updated after creation) for audit trail integrity
+/// - Maintains running balance for historical balance lookups
+/// - Supports multi-currency by linking to account's currency code
+/// - References abstract Account which polymorphically points to UserWallet or SystemWallet
+model LedgerEntry {
+  id String @id @default(uuid())
+
+  /// Reference to the parent LedgerTransaction grouping related entries
+  transactionId String
+  /// Relationship to the transaction containing this entry
+  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  /// Reference to the Account being debited (source of funds)
+  debitAccountId String
+  /// Relationship to the debited account (polymorphically UserWallet or SystemWallet)
+  debitAccount   Account @relation("DebitAccount", fields: [debitAccountId], references: [id])
+
+  /// Reference to the Account being credited (destination of funds)
+  creditAccountId String
+  /// Relationship to the credited account (polymorphically UserWallet or SystemWallet)
+  creditAccount   Account @relation("CreditAccount", fields: [creditAccountId], references: [id])
+
+  /// Amount of the entry (always stored as positive; direction indicated by debit/credit relationship)
+  amount       Decimal  @db.Decimal(20, 8)
+  /// ISO 4217 currency code (matches the account's currency)
+  currencyCode String
+  /// Relationship to the Currency master data
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  /// Cached running balance for performance (recalculated from ledger if needed)
+  /// Useful for historical balance queries without summing all entries
+  runningBalance Decimal @db.Decimal(20, 8)
+
+  /// Sequence number within the transaction for consistent display ordering
+  entrySequence Int @default(0)
+
+  /// Human-readable description of the entry (e.g., "Transfer to merchant", "Fee charge")
+  description String? @db.Text
+  /// Additional metadata stored as JSON (e.g., reason codes, external references)
+  metadata    Json?
+
+  /// Index for finding all entries in a transaction
+  @@index([transactionId], name: "idx_entry_txn")
+  /// Index for finding all debit entries for an account
+  @@index([debitAccountId], name: "idx_entry_debit_account")
+  /// Index for finding all credit entries for an account
+  @@index([creditAccountId], name: "idx_entry_credit_account")
+  /// Index for currency-based reporting and reconciliation
+  @@index([currencyCode], name: "idx_entry_currency")
+  @@map("ledger_entries")
+}
+
+/// Daily transaction limit tracking for user wallets
+/// - Records aggregate transaction metrics for a wallet on a specific day
+/// - Enables enforcement of rate limits and fraud prevention policies
+/// - Resets at midnight UTC for each calendar day
+/// - One record per user wallet per day (upserted on each transaction)
+/// - Only applicable to UserWallets (system wallets have no daily limits)
+model DailyLimit {
+  id String @id @default(uuid())
+
+  /// Reference to the user wallet being tracked
+  userWalletId String
+  /// Relationship to the user wallet
+  userWallet   UserWallet @relation(fields: [userWalletId], references: [id], onDelete: Cascade)
+
+  /// Date for which this record tracks limits (stored as UTC date)
+  date DateTime @db.Date
+
+  /// Cumulative debit amount processed on this date (in wallet's currency)
+  debitAmount Decimal @default(0) @db.Decimal(20, 2)
+
+  /// Unique constraint: ensures only one limit record per user wallet per day
+  @@unique([userWalletId, date], name: "uniq_daily_limit_wallet_date")
+  /// Index for fast wallet lookups
+  @@index([userWalletId], name: "idx_daily_limit_wallet")
+  /// Index for date range queries (e.g., last 30 days)
+  @@index([date], name: "idx_daily_limit_date")
+  @@map("daily_limits")
+}

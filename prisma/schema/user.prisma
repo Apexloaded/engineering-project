@@ -1,0 +1,59 @@
+// ============================================================================
+// DOMAIN: AUTHENTICATION & USER MANAGEMENT
+// ============================================================================
+// Purpose: Manage user accounts and authentication
+// ============================================================================
+
+/// Core user entity supporting multi-platform authentication
+/// Implements role-based access control (RBAC)
+/// Primary identifier: phoneNumber (required for WhatsApp/Telegram)
+model User {
+  id          String  @id @default(uuid())
+  email       String? @unique // Optional for platform-only users
+  phoneNumber String? @unique // E.164 format: +234XXXXXXXXXX
+
+  // User profile
+  role         Role    @default(USER)
+  firstName    String
+  lastName     String?
+  profileImage String? // URL to profile image
+
+  // Security layer
+  password String? @db.Char(60) // Bcrypt hashed password for email/password auth
+
+  // Account status
+  status          UserStatus @default(ACTIVE)
+  isEmailVerified Boolean    @default(false) // Email verification status
+  isPhoneVerified Boolean    @default(false) // Phone verification status
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  countryCode String?
+  country     Country? @relation(fields: [countryCode], references: [code])
+
+  // RELATIONSHIPS
+  wallets UserWallet[] // One wallet per currency
+
+  // Bill management
+  billsCreated  UserBill[]   @relation("BillCreator")
+  billPayments  BillPayment[]
+  transactions  Transaction[]
+
+  @@index([phoneNumber], name: "idx_user_phone")
+  @@index([email], name: "idx_user_email")
+  @@index([status], name: "idx_user_status")
+  @@map("users")
+}
+
+enum Role {
+  USER // Standard customer
+  ADMIN // Platform administrator
+}
+
+enum UserStatus {
+  ACTIVE // Can perform all operations
+  SUSPENDED // Temporarily restricted
+  CLOSED // Permanently deactivated
+}
+

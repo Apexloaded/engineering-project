@@ -1,0 +1,140 @@
+// ============================================================================
+// DOMAIN: BILL PAYMENTS (TRANSACTION PROCESSING)
+// ============================================================================
+// Purpose: Track payment attempts for bills
+// Links: Bill -> Payment -> Provider -> LedgerTransaction
+// Stores provider response for reconciliation and support
+// ============================================================================
+
+/// Payment records for bills
+/// Links bill to payment provider and financial transaction
+/// Stores provider response for reconciliation and dispute resolution
+model BillPayment {
+  id         String @id @default(uuid())
+  userBillId String
+  userId     String // User making payment (may differ from bill creator)
+
+  // ========================================================================
+  // BILL TYPE ROUTING (Polymorphic - determines payment flow)
+  // ========================================================================
+
+  billType BillPaymentType @default(APP_BILL)
+
+  // FOR APP BILLS (standard billers like MTN, DSTV)
+  // Links to Biller -> ProviderBiller -> BillPaymentProviderConfig
+  billerId String? // Which biller (MTN, DSTV, etc.)
+  billId   String? // Specific bill/variation (MTN 1GB Data, DSTV Premium)
+
+  // Bill reference used to validate status with bill provider
+  // Same as billReference in UserBill model
+  billReference String
+
+  // FOR CUSTOM BILLS (rent, tuition, freelance work, etc.)
+  // No biller integration - direct payment to recipient
+  customBillCategory String? // "Rent", "Tuition", "Freelance", etc.
+  recipientName      String? // Who receives the payment
+  recipientAccount   String? // Bank account, email, phone number
+  recipientBank      String? // Bank name for transfers
+
+  // ========================================================================
+  // PAYMENT DETAILS
+  // ========================================================================
+
+  // Payment amount
+  amount       Decimal  @db.Decimal(18, 2)
+  currencyCode String // ISO 4217
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  // Payment source
+  walletId String? // If paid from wallet
+
+  // ========================================================================
+  // PROVIDER INTEGRATION (For app bills)
+  // ========================================================================
+
+  // Which bill payment provider config to use (Reloadly, VTPass, etc.)
+  // NULL for custom bills (no external provider)
+  billPaymentConfigId       String?
+  billPaymentProviderConfig BillPaymentProviderConfig? @relation(fields: [billPaymentConfigId], references: [id])
+
+  // Provider transaction reference
+  providerReference String? @unique // Provider's transaction/order ID
+  providerStatus    String? // Provider's status string
+  providerResponse  Json? // Full API response for debugging
+
+  // Commission earned
+  commissionAmount Decimal @default(0) @db.Decimal(10, 2)
+
+  // ========================================================================
+  // STATUS & SETTLEMENT
+  // ========================================================================
+
+  status        PaymentStatus @default(PENDING)
+  failureReason String?       @db.Text
+
+  // Settlement tracking (reconciliation with provider)
+  isSettled           Boolean   @default(false)
+  settledAt           DateTime?
+  settlementReference String? // Settlement batch ID
+
+  // Webhook tracking (for provider callbacks)
+  webhookReceived   Boolean   @default(false)
+  webhookReceivedAt DateTime?
+
+  // ========================================================================
+  // RECIPIENT DETAILS (Captured from UserBill or entered directly)
+  // ========================================================================
+
+  // These store the actual details used for payment
+  // Captured at payment time to preserve history even if bill is modified
+  identifier     String?
+  identifierType BillIdentifierType ?
+
+  // Additional metadata
+  metadata Json? // Provider-specific fields, validation responses
+
+  // ========================================================================
+  // TIMESTAMPS
+  // ========================================================================
+
+  paidAt    DateTime? // When payment completed successfully
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  // ========================================================================
+  // RELATIONSHIPS
+  // ========================================================================
+
+  userBill UserBill  @relation(fields: [userBillId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  biller   Biller?   @relation(fields: [billerId], references: [id], onDelete: SetNull)
+  bill     Bill?     @relation(fields: [billId], references: [id], onDelete: SetNull)
+
+  // Link to financial transaction (one-to-one)
+  transactionId String?      @unique
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@index([userBillId])
+  @@index([userId])
+  @@index([billerId])
+  @@index([billId])
+  @@index([status])
+  @@index([billPaymentConfigId])
+  @@index([providerReference])
+  @@index([isSettled])
+  @@index([createdAt])
+  @@map("bill_payments")
+}
+
+enum BillPaymentType {
+  APP_BILL // Standard biller (MTN, DSTV) - uses billerId/billId
+  CUSTOM_BILL // User-defined bill (rent, tuition) - uses custom fields
+}
+
+enum PaymentStatus {
+  PENDING // Payment initiated
+  PROCESSING // Communicating with provider
+  SUCCESS // Payment successful
+  FAILED // Payment failed
+  REFUNDED // Payment refunded
+}

@@ -1,0 +1,16 @@
+// ============================================================================
+// BASE CONFIGURATION
+// ============================================================================
+// Generator and datasource declarations
+// All other .prisma files in this folder are merged at build time
+// ============================================================================
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../../src/generated/prisma"
+  engineType      = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+}

@@ -1,0 +1,102 @@
+// ============================================================================
+// DOMAIN: BILL PAYMENT PROVIDERS & INTEGRATION
+// ============================================================================
+// Purpose: Manage integrations with bill payment APIs
+// Examples: Reloadly (airtime/data), VTPass, Buypower
+// ============================================================================
+
+/// Bill payment provider registry
+/// Represents external APIs we integrate for bill fulfillment
+model BillPaymentProvider {
+  id          String  @id @default(uuid())
+  name        String  @unique // "Reloadly", "VTPass", "Buypower"
+  slug        String  @unique // "reloadly", "vtpass", "buypower"
+
+  provider ExternalProvider
+
+  // Provider capabilities
+  supportedCategories BillCategoryType[] // Which bill types this provider supports
+
+  // Status
+  isActive Boolean @default(true)
+
+  // RELATIONSHIPS
+  configs         BillPaymentProviderConfig[]
+  providerBillers ProviderBiller[] // Link to billers this provider can fulfill
+
+  @@index([slug])
+  @@index([isActive])
+  @@map("bill_payment_providers")
+}
+
+/// Configuration for bill payment providers
+/// Stores API credentials, endpoints, and provider-specific settings
+/// Multiple configs per provider (sandbox vs production)
+model BillPaymentProviderConfig {
+  id         String @id @default(uuid())
+  providerId String
+
+  // Environment separation
+  environment Environment @default(SANDBOX)
+
+  // API Configuration (encrypt in production)
+  apiBaseUrl String
+  apiKey     String? // Encrypted
+  apiSecret  String? // Encrypted
+
+  isActive Boolean @default(true)
+
+  // RELATIONSHIPS
+  provider        BillPaymentProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  providerBillers ProviderBiller[]
+  billPayments    BillPayment[]
+
+  @@unique([providerId, environment])
+  @@index([providerId])
+  @@index([isActive])
+  @@index([environment])
+  @@map("bill_payment_provider_configs")
+}
+
+model ProviderBiller {
+  id         String @id @default(uuid())
+  billerId   String
+  configId   String // References BillPaymentProviderConfig
+  providerId String // References BillPaymentProvider
+
+  // Provider-specific identifiers
+  providerBillerId   String  @unique // Provider's ID for this bill type
+
+  // Pricing & commission
+  commission     Decimal  @default(0.00) @db.Decimal(10, 2) // Our commission
+  commissionType String   @default("PERCENTAGE") // PERCENTAGE or FIXED
+  commissionCap  Decimal? @db.Decimal(10, 2) // Max payout ceiling in NGN
+
+  isActive Boolean @default(true)
+
+  biller                    Biller                    @relation(fields: [billerId], references: [id], onDelete: Cascade)
+  billPaymentProviderConfig BillPaymentProviderConfig @relation(fields: [configId], references: [id])
+  billPaymentProvider       BillPaymentProvider       @relation(fields: [providerId], references: [id])
+  providerBills             ProviderBill[]
+
+  @@unique([billerId, providerBillerId, configId])
+  @@index([isActive, configId])
+  @@index([billerId, isActive, providerBillerId])
+  @@map("provider_billers")
+}
+
+model ProviderBill {
+  id String @id @default(uuid())
+
+  isActive         Boolean @default(true)
+  providerBillCode String?
+
+  providerBillerId String
+  providerBiller   ProviderBiller @relation(fields: [providerBillerId], references: [id], onDelete: Cascade)
+
+  billId String
+  bill   Bill   @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([providerBillerId, isActive])
+  @@map("provider_bills")
+}

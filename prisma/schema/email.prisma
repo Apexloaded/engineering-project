@@ -1,0 +1,43 @@
+enum EmailTemplateCategory {
+  AUTH_EMAIL_VERIFICATION @map("auth_email_verification")
+  WELCOME_USER            @map("welcome_user")
+}
+
+model EmailTemplate {
+  id                 String                @id @default(uuid())
+  slug               String                @unique
+  name               String                @db.VarChar(255)
+  description        String?               @db.Text
+  category           EmailTemplateCategory
+  requiredVariables  Json?
+  optionalVariables  Json?
+  tags               String[]
+  isDefault          Boolean               @default(false)
+  isActive           Boolean               @default(false)
+  status             TemplateStatus         @default(DRAFT)
+  versions           EmailTemplateVersion[]
+
+  @@map("email_templates")
+}
+
+enum TemplateStatus {
+  DRAFT
+  ACTIVE
+}
+
+model EmailTemplateVersion {
+  id         String               @id @default(uuid())
+  templateId String
+  subject    String               @db.VarChar(500)
+  body       String               @db.Text
+  plainText  String?              @db.Text
+  status     VersionStatus        @default(DRAFT)
+  template   EmailTemplate        @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@map("email_template_versions")
+}
+
+enum VersionStatus {
+  DRAFT
+  LIVE
+}

@@ -1,0 +1,246 @@
+// ============================================================================
+// DOMAIN: BILL CATALOG & DEFINITIONS
+// ============================================================================
+// Purpose: Define available bill types and payment provider configurations
+// Hierarchy: Category (Airtime) -> Type (MTN, Airtel) -> Provider (Reloadly)
+// Relationships: Category 1->N Types, Types M->1 Provider
+// ============================================================================
+
+/// Top-level bill categories (Airtime, Data, Electricity, etc.)
+/// Used for UI organization and filtering
+/// Can support both local and international bills
+model BillCategory {
+  id          String           @id @default(uuid())
+  name        String           @unique // "Airtime", "Data", "Electricity", "Cable TV", etc.
+  slug        String           @unique // e.g., "airtime", "data"
+  type        BillCategoryType @unique
+  description String?          @db.Text
+  icon        String? // URL or icon identifier
+  isActive    Boolean          @default(true)
+
+  // Geographic scope
+  isInternational Boolean @default(false)
+
+  // Display order
+  sortOrder Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // RELATIONSHIPS
+  bills Biller[] // Sub-categories: MTN, Airtel under Airtime
+
+  @@index([isActive, sortOrder], name: "idx_category_active_sort")
+  @@map("bill_categories")
+}
+
+enum BillCategoryType {
+  AIRTIME
+  MOBILE_DATA
+  CABLE_TV
+  ELECTRICITY
+  BETTING
+  GIFT_CARD
+  ESIM
+  SOLAR
+}
+
+/// Specific bill providers/types (MTN, DSTV, Netflix, etc.)
+/// Links to payment provider API for processing
+/// Stores validation requirements and pricing constraints
+model Biller {
+  id          String  @id @default(uuid())
+  categoryId  String
+  name        String // "MTN Nigeria", "DSTV Premium", "Netflix Standard"
+  code        String  @unique // Unique code for this biller, Eg: BC-MTN-VTU
+  description String? @db.Text
+  logo        String? // URL to provider logo
+
+  currencyCode String? // ISO 4217
+  currency     Currency? @relation(fields: [currencyCode], references: [code])
+
+  // Display order
+  sortOrder Int @default(0)
+
+  // Geographic availability
+  countryCode String
+  country     Country @relation(fields: [countryCode], references: [code])
+  syncHash    String  @db.Char(64) // For change detection during sync
+
+  // Commission given to integrators
+  commissionRate Decimal @default(0.00) @db.Decimal(5, 2) // Percentage or fixed
+  commissionType String  @default("PERCENTAGE") // PERCENTAGE or FIXED
+
+  // Variations (e.g., DSTV packages, data bundles)
+  hasBills Boolean @default(false)
+
+  // Pricing constraints
+  minAmount Decimal? @db.Decimal(18, 2)
+  maxAmount Decimal? @db.Decimal(18, 2)
+
+  // Status
+  isActive     Boolean @default(true)
+  isB2BEnabled Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // RELATIONSHIPS
+  category        BillCategory     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  userBills       UserBill[] // Bills created with this type
+  bills           Bill[]
+  providerBillers ProviderBiller[]
+  billPayments    BillPayment[]
+
+  @@unique([categoryId, name, code], name: "uniq_category_name_code")
+  @@index([categoryId], name: "idx_biller_category")
+  @@index([code], name: "idx_biller_code")
+  @@index([isActive], name: "idx_biller_active")
+  @@map("billers")
+}
+
+model Bill {
+  id       String @id @default(uuid())
+  billerId String
+
+  name         String // e.g., "DSTV Premium", "5GB Data Bundle"
+  code         String  @unique // Sequential user-facing code e.g., BC-DAT-GLO-NG-01
+  identityCode String // Deterministic cross-provider identity e.g., BC-DAT-GLO-NG-50-40MB-1D
+  description  String?
+  type         String? // e.g., VTU, COMBO, BUNDLE, DATA, PREPAID, POSTPAID etc
+  syncHash     String  @db.Char(64) // For change detection during sync
+
+  // Pricing
+  isFixedAmount Boolean @default(true)
+  amount        Decimal @db.Decimal(10, 2)
+
+  currencyCode String // ISO 4217
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  // Plan Info
+  dataAllowanceValue Decimal? // e.g 100, 1.3
+  dataAllowanceUnit  String? // e.g MB, GB, TB
+
+  voiceMinutes Int?
+  smsAllowance Int?
+
+  // Validity Info
+  validityValue Int? // e.g 1, 3, 7,
+  validityUnit  String? // e.g days, months, 
+
+  // Additional details
+  validity String? // e.g., "30 days", "1 month"
+  metadata Json? // Additional variation-specific data
+
+  isActive     Boolean @default(true)
+  displayOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  biller        Biller         @relation(fields: [billerId], references: [id], onDelete: Cascade)
+  providerBills ProviderBill[]
+  billPayments  BillPayment[]
+
+  @@unique([billerId, identityCode])
+  @@index([billerId, isActive])
+  @@index([syncHash], name: "idx_bill_sync_hash")
+  @@map("bills")
+}
+
+/// Main bill entity - supports individual, group, and custom bills
+/// Can represent: utility payment, subscription, rent, group purchase
+/// Flexible design accommodates various payment scenarios
+model UserBill {
+  id        String @id @default(uuid())
+  creatorId String // SELF: the payer. GIFT: the sender. REQUEST: the requester (who receives the service)
+
+  origin UserBillOrigin @default(SELF)
+
+  // Bill identification
+  title       String  @db.VarChar(255) // User-friendly: "January Electricity"
+  description String? @db.Text
+
+  // Biller (null for custom bills)
+  billerId String?
+
+  // the exact plan (e.g. "MTN Fibre X", "DSTV Compact"). Null for custom bills
+  // and for variable-amount billers.
+  billId String?
+
+  // Bill reference used to validate status with provider
+  // Same as billReference in BillPayment model
+  billReference String
+
+  // Custom bill support (for non-standard bills)
+  isCustomBill   Boolean @default(false)
+  customCategory String? // "Rent", "Tuition", "Equipment Purchase"
+
+  // Recipient information
+  beneficiaryId String?
+
+  // Payment details
+  identifier     String?
+  identifierType BillIdentifierType ?
+
+  // Financial details
+  amount       Decimal  @db.Decimal(18, 2)
+  currencyCode String // ISO 4217
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  // Timing
+  dueDate DateTime?
+
+  // Bill lifecycle status
+  status BillStatus @default(PENDING)
+
+  // Group bill association (nullable for individual bills)
+  groupBillId String? @unique
+
+  // Provider-specific metadata (API parameters, etc.)
+  metadata Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // RELATIONSHIPS
+  creator     User         @relation("BillCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  biller      Biller?      @relation(fields: [billerId], references: [id], onDelete: SetNull)
+
+  // Payment tracking
+  payments BillPayment[]
+
+  @@index([creatorId], name: "idx_bill_creator")
+  @@index([billerId], name: "idx_bill_biller")
+  @@index([beneficiaryId], name: "idx_bill_beneficiary")
+  @@index([status], name: "idx_bill_status")
+  @@index([dueDate], name: "idx_bill_due")
+  @@index([groupBillId], name: "idx_bill_group")
+  @@index([createdAt], name: "idx_bill_created")
+  @@map("user_bills")
+}
+
+enum BillIdentifierType {
+  ACCOUNT_NUMBER // Used for cash bills
+  METER_NUMBER // User for electricity bills
+  SMART_CARD_NUMBER // Used for cable tv bills
+  PHONE // Used for airtime and mobile data bills
+  FIBRE_X_ID // Used for fibre X bills
+  EMAIL // For email receipts
+}
+
+enum UserBillOrigin {
+  SELF // Created by the user paying their own bill (direct payment)
+  GIFT // Created by sending a gift
+  REQUEST // Created by a bill request
+}
+
+enum BillStatus {
+  PENDING // Awaiting payment
+  PROCESSING // Payment in progress
+  PAID // Fully paid
+  PARTIAL // Partially paid (group bills)
+  FAILED // Payment failed
+  CANCELLED // Cancelled by user
+  OVERDUE // Past due date
+}

@@ -1,0 +1,132 @@
+// ============================================================================
+// DOMAIN: GENERAL TRANSACTIONS
+// ============================================================================
+// Purpose: Track general financial transactions beyond just bills
+// Handles: Deposits, withdrawals, transfers, fees, card charges, refunds
+// ============================================================================
+
+model Transaction {
+  id     String @id @default(uuid())
+  userId String
+
+  // Transaction details
+  type     TransactionType
+  category TransactionCategory
+
+  // Fincial details
+  amount       Decimal  @db.Decimal(20, 2)
+  fee          Decimal  @default(0) @db.Decimal(20, 2)
+  currencyCode String // ISO 4217
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  // Status & flow
+  status TransactionStatus @default(PENDING)
+
+  // Idempotency
+  idempotencyKey String @unique
+
+  // ========================================================================
+  // PROVIDER ROUTING (For non-bill payment transactions)
+  // ========================================================================
+
+  // For payment gateway transactions (deposits, withdrawals, card charges)
+  // NOTE: Bill payments use BillPayment.billPaymentConfigId instead
+  bankConfigId       String?
+  bankProviderConfig BankProviderConfig? @relation(fields: [bankConfigId], references: [id])
+
+  // ========================================================================
+  // CHANNEL TRACKING (Where transaction was initiated)
+  // ========================================================================
+
+  channel          Channel
+  channelReference String?
+
+  // ========================================================================
+  // PROVIDER INTEGRATION
+  // ========================================================================
+
+  // Provider's transaction reference
+  providerReference String? @unique
+
+  // Provider's response data
+  providerResponse Json?
+
+  // Provider's status (may differ from our status)
+  providerStatus String?
+
+  // Customer details (for payment gateway transactions)
+  customerEmail String?
+  customerPhone String?
+  customerName  String?
+
+  // ========================================================================
+  // ADDITIONAL TRACKING
+  // ========================================================================
+
+  description String
+  metadata    Json? // Flexible JSON for transaction-specific data
+
+  // Webhook tracking
+  webhookReceived   Boolean   @default(false)
+  webhookReceivedAt DateTime?
+
+  // Reversal handling
+  reversalOf String? // ID of transaction being reversed
+  reversedBy String? // ID of reversal transaction
+  reversedAt DateTime?
+
+  // Timestamps
+  initiatedAt DateTime  @default(now())
+  completedAt DateTime?
+  failedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  billPayment BillPayment?
+
+  @@index([userId])
+  @@index([idempotencyKey])
+  @@index([status])
+  @@index([type, category])
+  @@index([createdAt])
+  @@index([bankConfigId])
+  @@index([providerReference])
+  @@map("transactions")
+}
+
+enum TransactionCategory {
+  // Bill payments
+  AIRTIME
+  DATA
+  ELECTRICITY
+  CABLE_TV
+  INTERNET
+  EDUCATION
+
+  // Wallet operations
+  WALLET_FUNDING // Adding money to wallet
+  WALLET_WITHDRAWAL // Removing money from wallet
+  WALLET_TO_WALLET // Transfer between users
+
+  // Payment gateway
+  CARD_PAYMENT
+  BANK_TRANSFER
+  USSD_PAYMENT
+
+  // Others
+  COMMISSION
+  FEE
+  REFUND
+  LOAN
+}
+
+enum Channel {
+  WHATSAPP
+  TELEGRAM
+  MOBILE_APP
+  WEB_APP
+  API
+  ADMIN
+}

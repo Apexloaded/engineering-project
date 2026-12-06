@@ -1,0 +1,59 @@
+// ============================================================================
+// SHARED ENUMS
+// ============================================================================
+// Enums used across multiple domains.
+// Domain-specific enums should still live in their own file.
+// ============================================================================
+
+enum Environment {
+  SANDBOX
+  PRODUCTION
+}
+
+enum ExternalProvider {
+  RELOADLY
+  KUDA
+  SAFE_HAVEN
+}
+
+enum Platform {
+  WHATSAPP
+  TELEGRAM
+  WEB
+  IOS
+  ANDROID
+}
+
+enum TransactionStatus {
+  PENDING // Awaiting processing
+  PROCESSING // In progress (communicating with provider)
+  COMPLETED // Successfully completed
+  FAILED // Failed (funds not moved)
+  REVERSED // Undone by a reversal transaction
+}
+
+enum TransactionType {
+  // Bill payments
+  BILL_PAYMENT // Payment for bills via BillPaymentProvider
+
+  // Wallet operations via PaymentProvider
+  DEPOSIT // Add funds to wallet (via payment gateway)
+  WITHDRAWAL // Remove funds from wallet (via payment gateway)
+  TRANSFER // Move funds between users
+
+  // Payment gateway operations
+  CARD_CHARGE // Charge a card
+  BANK_TRANSFER_IN // Bank transfer received
+  BANK_TRANSFER_OUT // Bank transfer sent
+  PAYOUT // Send money out via payment gateway
+
+  // System operations
+  FEE // Platform fee collection
+  REFUND // Return funds to user
+  REVERSAL // Undo a transaction
+  ADJUSTMENT // Manual correction by admin
+
+  // Lending
+  LOAN_DISBURSEMENT // Loan funds released
+  LOAN_REPAYMENT // Loan payment received
+}

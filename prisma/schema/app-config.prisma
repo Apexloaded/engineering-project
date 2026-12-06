@@ -1,0 +1,47 @@
+// ============================================================================
+// DOMAIN: SYSTEM CONFIGURATION
+// ============================================================================
+// Purpose: Store system-wide settings, currencies, countries, exchange rates
+// ============================================================================
+
+/// Currency definitions
+/// Stores information about supported currencies
+model Currency {
+  code     String  @id // ISO 4217: NGN, USD, KES
+  name     String
+  symbol   String?
+  decimals Int     @default(2)
+
+  countries           Country[]
+  userWallets         UserWallet[]
+  systemWallets       SystemWallet[]
+  ledgerTransactions  LedgerTransaction[]
+  ledgerEntries       LedgerEntry[]
+  transactions        Transaction[]
+  billers             Biller[]
+  bills               Bill[]
+  userBills           UserBill[]
+  billPayments        BillPayment[]
+  bankAccounts        BankAccount[]
+  accounts            Account[]
+
+  @@map("currencies")
+}
+
+/// Country definitions
+/// Geographic information for billing and user location
+model Country {
+  code      String  @id // ISO 3166-1 alpha-2: NG, KE
+  name      String
+  flagEmoji String?
+  flagUrl   String?
+
+  currencyCode String
+  currency     Currency @relation(fields: [currencyCode], references: [code])
+
+  users   User[]
+  billers Biller[]
+
+  @@map("countries")
+}
+

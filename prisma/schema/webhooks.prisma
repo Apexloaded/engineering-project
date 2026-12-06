@@ -1,0 +1,45 @@
+/// Authentication sessions for external provider tokens
+/// Stores access/refresh tokens from providers for API calls
+model AuthSession {
+  id String @id @default(uuid())
+
+  audience       String  @unique
+  accessToken    String  @unique
+  refreshToken   String? @unique
+  assertionToken String? @unique // For token exchange flows
+
+  expiresIn Int
+
+  tokenType String?
+
+  provider ExternalProvider
+
+  scope String?
+
+  metadata Json? // Additional session data
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([audience, accessToken])
+  @@index([audience])
+  @@index([provider])
+  @@map("auth_sessions")
+}
+
+enum WebhookSource {
+  WHATSAPP
+  TELEGRAM
+  PROVIDER_PAGA
+  PROVIDER_KUDA
+  SAFE_HAVEN
+}
+
+enum WebhookStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+  RETRYING
+}

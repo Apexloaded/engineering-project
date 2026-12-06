@@ -1,0 +1,79 @@
+// ============================================================================
+// DOMAIN: BANK PROVIDERS & INTEGRATION
+// ============================================================================
+// Purpose: Manage integrations with bank APIs for transfers and balance checks
+// Examples: KUDA, Safe Haven, Plaid etc.
+// ============================================================================
+
+/// Bank provider registry
+/// Represents external bank APIs we integrate with for transfers and balance checks
+model BankProvider {
+  id       String          @id @default(uuid())
+  name     String          @unique
+  slug     String          @unique
+  provider BankApiProvider
+
+  isActive  Boolean  @default(false)
+
+  configs  BankProviderConfig[]
+  accounts BankAccount[]
+
+  @@index([isActive])
+  @@map("bank_providers")
+}
+
+enum BankApiProvider {
+  SAFE_HAVEN
+}
+
+/// Bank account details linked to bank providers
+/// Stores account information for transfers and payments
+model BankAccount {
+  id         String       @id @default(uuid())
+  providerId String
+  provider   BankProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  accountNumber String             @unique
+  currencyCode  String // ISO currency code (e.g., "NGN", "USD")
+  currency      Currency           @relation(fields: [currencyCode], references: [code])
+  purpose       BankAccountPurpose
+  environment   Environment
+
+  // Default account for this purpose within this provider
+  // e.g. default Kuda FLOATING account
+  isDefault Boolean @default(false)
+  isActive  Boolean @default(true)
+
+  @@unique([providerId, purpose, environment, isDefault]) // only one default per purpose per provider
+  @@index([purpose])
+  @@index([isActive])
+  @@map("bank_accounts")
+}
+
+enum BankAccountPurpose {
+  FLOATING
+  EXPENSE
+  SETTLEMENT
+  RESERVE
+}
+
+/// Bank provider configuration
+/// Stores API credentials and settings for bank integrations
+model BankProviderConfig {
+  id         String       @id @default(uuid())
+  providerId String
+  provider   BankProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  environment   Environment
+  secretKey     String? // Encrypted - for sensitive credentials
+  baseUrl       String
+  merchantId    String?
+  webhookUrl    String? // Our webhook endpoint for this provider
+
+  transactions Transaction[]
+
+  isActive  Boolean  @default(true)
+
+  @@unique([providerId, environment])
+  @@map("bank_provider_configs")
+}

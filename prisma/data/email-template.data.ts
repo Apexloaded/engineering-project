@@ -1,0 +1,55 @@
+import {
+  EmailTemplateCategory,
+  TemplateStatus,
+  VersionStatus,
+} from '../../src/generated/prisma/enums';
+import { EmailTemplateCreateInput } from '../../src/generated/prisma/models';
+
+export const emailTemplates: EmailTemplateCreateInput[] = [
+  {
+    name: 'Email Verification',
+    slug: 'email-verification',
+    description: 'This is email verification base template',
+    category: EmailTemplateCategory.AUTH_EMAIL_VERIFICATION,
+    requiredVariables: ['name', 'code'],
+    optionalVariables: ['verifyUrl', 'resetToken', 'currentYear'],
+    tags: ['verification'],
+    isDefault: true,
+    isActive: true,
+    status: TemplateStatus.ACTIVE,
+    versions: {
+      create: [
+        {
+          subject: 'Verify Your Email Address',
+          body: `<html lang="en" xmlns="https://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><title>Verify Your Email</title><!--[if mso]><noscript><xml><o:officedocumentsettings><o:pixelsperinch>96</o:pixelsperinch></o:officedocumentsettings></xml></noscript><![endif]--><style>div,h1,p,table,td{font-family:Arial,sans-serif}@media screen and (max-width:530px){.unsub{display:block;padding:8px;margin-top:14px;border-radius:6px;background-color:#555;text-decoration:none!important;font-weight:700}.col-lge{max-width:100%!important}}@media screen and (min-width:531px){.col-sml{max-width:27%!important}.col-lge{max-width:73%!important}}</style></head><body style="margin:0;padding:0;word-spacing:normal;background-color:#f8f9fa"><div role="article" aria-roledescription="email" lang="en" style="text-size-adjust:100%;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;background-color:#f8f9fa"><table role="presentation" style="width:100%;border:none;border-spacing:0"><tr><td align="center" style="padding:0"><!--[if mso]><table role="presentation" align="center" style="width:600px"><tr><td><![endif]--><table role="presentation" style="width:94%;max-width:600px;border:none;border-spacing:0;text-align:left;font-family:Arial,sans-serif;font-size:16px;line-height:22px;color:#363636"><tr><td style="padding:30px 30px 20px 30px;text-align:center;font-size:24px;font-weight:700"><a href="https://yourproduct.com" style="text-decoration:none;color:#363636"><img src="https://via.placeholder.com/150x50/007bff/ffffff?text=Your+Logo" alt="[Your Product Name]" width="150" height="50" style="width:150px;height:50px;border:none"></a></td></tr><tr><td style="padding:30px;background-color:#fff"><h1 style="margin-top:0;margin-bottom:16px;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-.02em">Please verify your email address</h1><p style="margin:0">Hello<strong>{{name}}</strong>,</p><p style="margin:16px 0">Welcome to<strong>Order Mee</strong>! You're just one step away from getting started. Please confirm that your email address is correct by clicking the button below:</p><div style="text-align:center;margin:24px 0"><p style="margin:0;font-size:2rem;font-weight:bolder;color:#4338ca">{{code}}</p></div><p style="margin:16px 0;font-size:14px;color:#6c757d">This code will expire in<strong>30 minutes</strong>for your security.</p><hr style="border:0;height:1px;background-color:#e9ecef;margin:24px 0"><p style="margin:16px 0"><strong>Why do we need to verify your email?</strong></p><p style="margin:8px 0">Verifying your email helps us ensure the security of your account and allows you to receive important notifications.</p><p style="margin:16px 0"><strong>Didn't create an account?</strong></p><p style="margin:8px 0">If you didn't request this email, no worries! You can safely ignore it. The account will not be activated without verification.</p></td></tr><tr><td style="padding:24px;text-align:center;font-size:14px;background-color:#f8f9fa;color:#6c757d"><p style="margin:0 0 8px 0">Thanks,<br>The Order Mee Team</p><p style="margin:0 0 8px 0"><a href="https://yourproduct.com" style="color:#007bff;text-decoration:underline">Your Website</a>&bull;<a href="https://twitter.com/yourproduct" style="color:#007bff;text-decoration:underline">Twitter</a>&bull;<a href="https://facebook.com/yourproduct" style="color:#007bff;text-decoration:underline">Facebook</a></p><p style="margin:0;font-size:12px">&copy; {{currentYear}} Order Mee. All rights reserved.</p></td></tr></table><!--[if mso]><![endif]--></td></tr></table></div></body></html>`,
+          plainText:
+            'Hi {{name}},\nYour verification code is: {{code}}\nThis code will expire in 30 minutes for your security.\nThanks,\nThe Order Mee Team',
+          status: VersionStatus.LIVE,
+        },
+      ],
+    },
+  },
+  {
+    name: 'Welcome Email',
+    slug: 'welcome-email',
+    description: 'Template for welcoming new users',
+    category: EmailTemplateCategory.WELCOME_USER,
+    requiredVariables: ['name'],
+    optionalVariables: ['welcomeOffer', 'currentYear'],
+    tags: ['welcome', 'onboarding'],
+    isDefault: true,
+    isActive: true,
+    status: TemplateStatus.ACTIVE,
+    versions: {
+      create: [
+        {
+          subject: 'Welcome to Billcheap! 🎉',
+          body: `<html lang="en" xmlns="https://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><title>Welcome To Billcheap</title><style>div,h1,p,table,td{font-family:Arial,sans-serif}@media screen and (max-width:530px){.unsub{display:block;padding:8px;margin-top:14px;border-radius:6px;background-color:#555;text-decoration:none!important;font-weight:700}.col-lge{max-width:100%!important}}@media screen and (min-width:531px){.col-sml{max-width:27%!important}.col-lge{max-width:73%!important}}</style></head><body style="margin:0;padding:0;word-spacing:normal;background-color:#f8f9fa"><div role="article" aria-roledescription="email" lang="en" style="text-size-adjust:100%;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;background-color:#f8f9fa"><table role="presentation" style="width:100%;border:none;border-spacing:0"><tr><td align="center" style="padding:0"><table role="presentation" style="width:94%;max-width:600px;border:none;border-spacing:0;text-align:left;font-family:Arial,sans-serif;font-size:16px;line-height:22px;color:#363636"><tr><td style="padding:30px 30px 20px 30px;text-align:center;font-size:24px;font-weight:700"><a href="https://yourproduct.com" style="text-decoration:none;color:#363636"><img src="https://via.placeholder.com/150x50/007bff/ffffff?text=Your+Logo" alt="[Your Product Name]" width="150" height="50" style="width:150px;height:50px;border:none"></a></td></tr><tr><td style="padding:30px;background-color:#fff"><h1 style="margin-top:0;margin-bottom:16px;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-.02em">Welcome to Order Mee! 🎉</h1><p style="margin:0">Hello<strong>{{name}}</strong>,</p><p style="margin:16px 0">Welcome to your new favorite app! Your account is ready to use. We're excited to help you order food, ship packages, buy accessories, and get your laundry done - all in one place.</p><div style="text-align:center;margin:30px 0;padding:20px;background-color:#f8f9fa;border-radius:8px"><p style="margin:0 0 15px 0;font-weight:700;color:#363636">Your all-in-one service app is ready!</p><p style="margin:0 0 20px 0;font-size:14px;color:#6c757d">Open the Order Mee app to get started</p></div><p style="margin:16px 0"><strong>Discover what you can do:</strong></p><div style="display:flex;flex-wrap:wrap;gap:12px;margin:16px 0"><div style="flex:1;min-width:45%;background-color:#f0f7ff;padding:12px;border-radius:6px;border-left:4px solid #4338ca"><p style="margin:0;font-weight:700;color:#363636">🍔 Food Delivery</p><p style="margin:4px 0 0 0;font-size:14px">Order from your favorite restaurants & vendors</p></div><div style="flex:1;min-width:45%;background-color:#f0fff4;padding:12px;border-radius:6px;border-left:4px solid #10b981"><p style="margin:0;font-weight:700;color:#363636">🚚 Logistics</p><p style="margin:4px 0 0 0;font-size:14px">Ship packages & arrange deliveries</p></div><div style="flex:1;min-width:45%;background-color:#fff7ed;padding:12px;border-radius:6px;border-left:4px solid #f59e0b"><p style="margin:0;font-weight:700;color:#363636">📱 Accessories</p><p style="margin:4px 0 0 0;font-size:14px">Purchase phone cases, chargers & more</p></div><div style="flex:1;min-width:45%;background-color:#fef2f2;padding:12px;border-radius:6px;border-left:4px solid #ef4444"><p style="margin:0;font-weight:700;color:#363636">👕 Laundry Service</p><p style="margin:4px 0 0 0;font-size:14px">Schedule pickup & delivery for laundry</p></div></div><p style="margin:20px 0 8px 0"><strong>Getting started is easy:</strong></p><ol style="margin:8px 0 16px 0;padding-left:20px;color:#363636"><li style="margin-bottom:8px">Open the Order Mee app</li><li style="margin-bottom:8px">Allow location access for nearby services</li><li style="margin-bottom:8px">Browse categories or search for what you need</li><li>Place your first order!</li></ol><div style="margin:24px 0;padding:16px;background-color:#f0f9ff;border-radius:6px;border:1px solid #dbeafe"><p style="margin:0 0 8px 0;font-weight:700;color:#1e40af">🎁 Special Welcome Offer</p><p style="margin:0;font-size:14px">Use code<strong style="color:#4338ca">WELCOME15</strong>for 15% off your first order from any service!</p></div><hr style="border:0;height:1px;background-color:#e9ecef;margin:24px 0"><p style="margin:16px 0"><strong>Need help?</strong></p><p style="margin:8px 0;font-size:14px">• Visit<strong>Help Center</strong>in the app menu<br>• Contact support via<strong>Profile → Help & Support</strong><br>• Email us anytime at support@ordermee.app</p><p style="margin:24px 0 0 0;padding-top:16px;border-top:1px solid #e9ecef;font-size:14px;color:#6c757d">Happy ordering!<br><strong>The Order Mee Team</strong></p></td></tr><tr><td style="padding:24px;text-align:center;font-size:14px;background-color:#f8f9fa;color:#6c757d"><p style="margin:0 0 8px 0">Thanks,<br>The Order Mee Team</p><p style="margin:0 0 8px 0"><a href="https://yourproduct.com" style="color:#007bff;text-decoration:underline">Your Website</a>&bull;<a href="https://twitter.com/yourproduct" style="color:#007bff;text-decoration:underline">Twitter</a>&bull;<a href="https://facebook.com/yourproduct" style="color:#007bff;text-decoration:underline">Facebook</a></p><p style="margin:0;font-size:12px">&copy; {{currentYear}} Order Mee. All rights reserved.</p></td></tr></table></td></tr></table></div></body></html>`,
+          plainText:
+            'Welcome to Billcheap!\n\nHello {{name}},\n\nYour account is ready to use. We offer:\n- Food Delivery\n- Logistics & Shipping\n- Accessories\n- Laundry Service\n\nGetting started:\n1. Open the Billcheap app\n2. Allow location access\n3. Browse and order\n\nUse code WELCOME15 for 15% off your first order!\n\nThanks,\nThe Billcheap Team',
+          status: VersionStatus.LIVE,
+        },
+      ],
+    },
+  },
+];
