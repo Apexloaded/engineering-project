@@ -396,11 +396,15 @@ export class SafeHavenService {
 
     return withProducts.map(
       ({ serviceCategory, billCategory, productsResponse }) => {
-        const products = productsResponse.data ?? [];
+        let products = Array.isArray(productsResponse?.data)
+          ? [...productsResponse.data]
+          : [];
+    
         if (billCategory === BillCategoryType.ELECTRICITY) {
           const newProducts = this.generateElectricityProducts(serviceCategory);
           products.push(...newProducts);
         }
+    
         return {
           serviceCategory,
           billCategory,

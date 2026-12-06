@@ -151,6 +151,25 @@ export class AuthService {
     };
   }
 
+  async validateToken(token: string) {
+    return this.jwtService.verifyAsync(token, {secret: this.envService.jwt.access.secret})
+  }
+
+  /**
+   * VALIDATE USER - Internal method to validate user exists and is active
+   */
+  async validateUser(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user || user.status !== 'ACTIVE') {
+      throw new UnauthorizedException('User not found or inactive');
+    }
+
+    return user;
+  }
+
   /**
    * Hash password using bcrypt
    */

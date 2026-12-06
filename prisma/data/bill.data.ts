@@ -14,34 +14,6 @@ export const billPaymentProviders = async (): Promise<
   BillPaymentProviderCreateInput[]
 > => [
   {
-    id: '27722ad1-9157-42c2-ab5a-921120472aef',
-    name: 'Reloadly',
-    slug: 'reloadly',
-    supportedCategories: [
-      'AIRTIME',
-      'GIFT_CARD',
-      'MOBILE_DATA',
-      'ELECTRICITY',
-      'CABLE_TV',
-    ],
-    isActive: false,
-    provider: ExternalProvider.RELOADLY,
-    configs: {
-      create: [
-        {
-          id: '3e027753-8232-414f-aabf-34adecece3e7',
-          apiBaseUrl: await encrypt(process.env.RELOADLY_HOSTNAME!, key),
-          apiKey: await encrypt(process.env.RELOADLY_CLIENT_ID_TEST!, key),
-          apiSecret: await encrypt(
-            process.env.RELOADLY_CLIENT_SECRET_TEST!,
-            key,
-          ),
-          environment: Environment.SANDBOX,
-        },
-      ],
-    },
-  },
-  {
     id: '60ad191c-abe4-4a31-bbb6-66d148083f87',
     name: 'Safe Haven',
     slug: 'safe-haven',
@@ -58,34 +30,6 @@ export const billPaymentProviders = async (): Promise<
             process.env.SAFE_HAVEN_PRIVATE_KEY_TEST!,
             key,
           ),
-          environment: Environment.SANDBOX,
-        },
-      ],
-    },
-  },
-  {
-    id: '9003c01b-b6ff-41bd-b6f0-1fb72449bb69',
-    name: 'Kuda Bank',
-    slug: 'kuda-bank',
-    supportedCategories: [
-      'AIRTIME',
-      'GIFT_CARD',
-      'MOBILE_DATA',
-      'ELECTRICITY',
-      'CABLE_TV',
-      'ESIM',
-      'SOLAR',
-      'BETTING',
-    ],
-    isActive: true,
-    provider: ExternalProvider.KUDA,
-    configs: {
-      create: [
-        {
-          id: 'b918681f-c8c6-4c8b-802a-8417dc37ec06',
-          apiBaseUrl: await encrypt(process.env.KUDA_API_URL_TEST!, key),
-          apiKey: await encrypt(process.env.KUDA_AUTH_EMAIL!, key),
-          apiSecret: await encrypt(process.env.KUDA_API_KEY_TEST!, key),
           environment: Environment.SANDBOX,
         },
       ],

@@ -14,7 +14,6 @@ import {
   internalWallets,
   users,
 } from './data';
-import { UserWalletCreateInput } from '@/generated/prisma/models';
 
 const adapter = new PrismaPg({
   connectionString: process.env.DATABASE_URL,
@@ -266,15 +265,6 @@ async function main() {
           category: true,
           versions: true,
         },
-      }),
-    ),
-  );
-  // Update templates with current version ID
-  await Promise.all(
-    emailTemplateResult.map((t) =>
-      prisma.emailTemplate.update({
-        where: { id: t.id },
-        data: { currentVersionId: t.versions[0].id },
       }),
     ),
   );
