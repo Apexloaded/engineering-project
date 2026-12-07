@@ -19,6 +19,12 @@ import { KudaWebhook } from './kuda.webhook';
     KudaAuthService,
     KudaService
   ],
-  exports: [KudaHttpService, KudaAuthService, KudaClientService, KudaProvider],
+  exports: [
+    KudaHttpService,
+    KudaAuthService,
+    KudaClientService,
+    KudaProvider,
+    KudaService,
+  ],
 })
 export class KudaModule {}
