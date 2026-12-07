@@ -155,34 +155,28 @@ export class KudaService extends BillAdapter {
   async fetchAvailableBills(
     options: PaginationOptions,
   ): Promise<PaginatedResult<ProviderBiller>> {
+    const allBillers = await this.fetchAllAvailableBills();
+    const { page, size } = options;
+    const start = (page - 1) * size;
+    const end = start + size;
+
+    return {
+      data: allBillers.slice(start, end),
+      total: allBillers.length,
+      page,
+      size,
+      hasMore: end < allBillers.length,
+    };
+  }
+
+  async fetchAllAvailableBills(): Promise<ProviderBiller[]> {
     try {
-      const { page, size } = options;
-
       const responses = await this.fetchAllBillData();
-
       const categoryConfigs = this.createCategoryConfigs(responses);
       const allBillers = this.processCategoryConfigs(categoryConfigs);
 
-      // Get only data and airtime providers
-      // const filteredBillers = allBillers.filter((biller) =>
-      //   [BillCategoryType.CABLE_TV].includes(biller.category as any),
-      // );
-
-      // return filteredBillers as any;
-
       this.logger.log(`Total billers fetched from Kuda: ${allBillers.length}`);
-      // Paginate the results
-      const start = (page - 1) * size;
-      const end = start + size;
-      const paginatedData = allBillers.slice(start, end);
-
-      return {
-        data: paginatedData,
-        total: allBillers.length,
-        page,
-        size,
-        hasMore: end < allBillers.length,
-      };
+      return allBillers;
     } catch (error) {
       this.logger.error('Failed to fetch available bills from Kuda', error);
       throw error;
