@@ -42,6 +42,7 @@ export class SafeHavenClientService {
 
   async getApi<Res = unknown>(endpoint: string) {
     const access = await this.safeHavenAuthService.validateAndGetToken();
+    console.log(access);
     const { data } = await firstValueFrom(
       this.http.get<Res>(`${this.apiURL}/${endpoint}`, access).pipe(
         map((response: AxiosResponse<Res>) => response),

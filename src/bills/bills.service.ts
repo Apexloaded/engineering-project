@@ -26,6 +26,7 @@ import { isAxiosError } from 'axios';
 import { BillPurchaseUncertainError } from './errors/bill-purchase-uncertain.error';
 import { SafeHavenService } from '@/providers/safe-haven/services';
 import { generateExternalRef } from '@/shared/common/utils';
+import { EnvService } from '@/config/env.service';
 
 type BillerWithCategory = Biller & { category: BillCategory };
 type PurchaseTarget = { biller: BillerWithCategory; bill: Bill | null };
@@ -294,8 +295,7 @@ export class BillService {
       await this.markFailed(payment.id, userBillId, ownsUserBill, err.message);
       throw new BadRequestException(`Payment failed: ${err.message}`);
     }
-    
-    process.exit(1);
+
     // 5. Finalize. Kept OUTSIDE the provider try/catch: a DB error here must
     //    never trigger a refund for a purchase the provider completed.
     try {
