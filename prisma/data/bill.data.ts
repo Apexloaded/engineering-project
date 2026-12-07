@@ -35,6 +35,33 @@ export const billPaymentProviders = async (): Promise<
       ],
     },
   },
+  {
+    id: '9003c01b-b6ff-41bd-b6f0-1fb72449bb69',
+    name: 'Kuda Bank',
+    slug: 'kuda-bank',
+    supportedCategories: [
+      'AIRTIME',
+      'GIFT_CARD',
+      'MOBILE_DATA',
+      'ELECTRICITY',
+      'CABLE_TV',
+      'ESIM',
+      'SOLAR',
+      'BETTING',
+    ],
+    isActive: true,
+    provider: ExternalProvider.KUDA,
+    configs: {
+      create: [
+        {
+          id: 'b918681f-c8c6-4c8b-802a-8417dc37ec06',
+          apiBaseUrl: await encrypt(process.env.KUDA_API_URL_TEST!, key),
+          apiKey: await encrypt(process.env.KUDA_AUTH_EMAIL!, key),
+          apiSecret: await encrypt(process.env.KUDA_API_KEY_TEST!, key),
+        },
+      ],
+    },
+  },
 ];
 
 export const billCategories: BillCategoryCreateInput[] = [

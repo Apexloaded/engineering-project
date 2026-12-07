@@ -12,7 +12,7 @@ export class EnvService {
   constructor(
     private readonly config: ConfigService,
     private readonly prisma: PrismaService,
-  ) { }
+  ) {}
 
   /**
    * The ONLY low-level env accessor in the app
@@ -36,7 +36,6 @@ export class EnvService {
   get hostname(): string {
     return this.getOrThrow(ENV_KEYS.HOSTNAME);
   }
-
 
   get jwt() {
     return {
@@ -68,13 +67,49 @@ export class EnvService {
   }
 
   get isCrashSafeOn(): boolean {
-    const simulateOn = this.getOrThrow<string>(ENV_KEYS.SIMULATE_PROVIDER_SUCCESS_CRASH);
-    return simulateOn === "true" && !this.isProduction;
+    const simulateOn = this.getOrThrow<string>(
+      ENV_KEYS.SIMULATE_PROVIDER_SUCCESS_CRASH,
+    );
+    return simulateOn === 'true' && !this.isProduction;
   }
 
   get encryptionKey() {
     return {
       key1: this.getOrThrow<string>(ENV_KEYS.ENCRYPTION_KEY1),
+    };
+  }
+
+  async kuda() {
+    const provider = await this.prisma.billPaymentProvider.findUnique({
+      where: { slug: 'kuda-bank' },
+      select: {
+        configs: true,
+      },
+    });
+
+    if (!provider?.configs?.length) {
+      throw new NotFoundException(`Kuda config not found!`);
+    }
+
+    const envMap = this.envMap;
+    const targetEnv = envMap[this.nodeEnv as keyof typeof envMap];
+    const config = provider.configs.find((c) => c.environment === targetEnv);
+    if (!config?.apiBaseUrl || !config.apiKey || !config.apiSecret) {
+      throw new NotFoundException(`Kuda config not found for ${this.nodeEnv}`);
+    }
+
+    const key = this.encryptionKey.key1;
+    const [apiUrl, authEmail, apiKey] = await Promise.all([
+      decrypt(config.apiBaseUrl, key),
+      decrypt(config.apiKey, key),
+      decrypt(config.apiSecret, key),
+    ]);
+
+    return {
+      id: config.id,
+      apiUrl,
+      authEmail,
+      apiKey,
     };
   }
 
@@ -109,9 +144,9 @@ export class EnvService {
     ]);
 
     const IdentityId = {
-      [Environment.SANDBOX]: "6ad9f0c84e49079b9bc87524",
-      [Environment.PRODUCTION]: "6ad9f0c84e49079b9bc87524"
-    }
+      [Environment.SANDBOX]: '6ad9f0c84e49079b9bc87524',
+      [Environment.PRODUCTION]: '6ad9f0c84e49079b9bc87524',
+    };
 
     return {
       id: config.id,
