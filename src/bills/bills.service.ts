@@ -280,7 +280,7 @@ export class BillService {
           debitTxnId,
           `Bill purchase failed: ${err.message}`,
         );
-      } catch (reverseErr) {
+      } catch (reverseErr: any) {
         this.logger.error(
           `REFUND FAILED for ${reference} (debit txn ${debitTxnId})`,
           reverseErr instanceof Error ? reverseErr.stack : String(reverseErr),
@@ -290,10 +290,12 @@ export class BillService {
         );
       }
 
+
       await this.markFailed(payment.id, userBillId, ownsUserBill, err.message);
       throw new BadRequestException(`Payment failed: ${err.message}`);
     }
-
+    
+    process.exit(1);
     // 5. Finalize. Kept OUTSIDE the provider try/catch: a DB error here must
     //    never trigger a refund for a purchase the provider completed.
     try {

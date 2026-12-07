@@ -67,6 +67,11 @@ export class EnvService {
     return this.nodeEnv === 'production';
   }
 
+  get isCrashSafeOn(): boolean {
+    const simulateOn = this.getOrThrow<string>(ENV_KEYS.SIMULATE_PROVIDER_SUCCESS_CRASH);
+    return simulateOn === "true" && !this.isProduction;
+  }
+
   get encryptionKey() {
     return {
       key1: this.getOrThrow<string>(ENV_KEYS.ENCRYPTION_KEY1),

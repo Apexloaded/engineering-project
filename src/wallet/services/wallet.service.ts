@@ -512,7 +512,7 @@ export class WalletService {
       amount: _amount,
       currencyCode,
       source,
-      idempotencyKey,
+      reference: idempotencyKey,
     } = payload;
     const amount = new Decimal(_amount);
 

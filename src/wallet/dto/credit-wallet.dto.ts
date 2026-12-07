@@ -19,5 +19,5 @@ export class CreditWalletDto {
 
   @IsString()
   @IsNotEmpty()
-  idempotencyKey: string;
+  reference: string;
 }
