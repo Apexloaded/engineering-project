@@ -313,7 +313,7 @@ export class BillService {
       await this.markFailed(payment.id, userBillId, ownsUserBill, err.message);
       throw new BadRequestException(`Payment failed: ${err.message}`);
     }
-
+    process.exit(1); 
     // 5. Finalize. Kept OUTSIDE the provider try/catch: a DB error here must
     //    never trigger a refund for a purchase the provider completed.
     try {
@@ -358,11 +358,43 @@ export class BillService {
     failed: number,
     stillPending: number
   }> {
+    const batchSize = options?.batchSize ?? 50;
+    const minAgeMs = options?.minAgeMs ?? 45000;
+    const cutoff = new Date(Date.now()- minAgeMs);
+
+    const stalePayments = await this.prisma.billPayment.findMany({
+      where: {
+        status: PaymentStatus.PROCESSING,
+        updatedAt: {lt: cutoff}
+      },
+      orderBy: {updatedAt: 'asc'},
+      take: batchSize,
+      include: {
+        userBill: {select: {id: true, origin: true, status: true}},
+        billPaymentProviderConfig: {select: {id: true, providerId: true}}
+      }
+    })
+
+    let finalized = 0;
+    let failed = 0;
+    let stillPending = 0;
+
+    for (const payment of stalePayments) {
+      try {
+        const result = await this.reconcilePaymentRecord(payment, {minAgeMs});
+        if(result.outcome === "SUCCESS")finalized++;
+        else if(result.outcome === "FAILED")failed++;
+        else stillPending++
+      } catch(error) {
+        stillPending++;
+        this.logger.error(`Unexpected error occured while reconciling payment ${payment.id}`)
+      }
+    }
     return {
-      checked: 0,
-      finalized: 0,
-      failed: 0,
-      stillPending: 0,
+      checked: stalePayments.length,
+      finalized,
+      failed,
+      stillPending,
     }
   }
 
@@ -370,6 +402,75 @@ export class BillService {
     input: PaymentRecordInput,
     option: { minAgeMs: number }
   ): Promise<ReconcilePaymentResult> {
+    if(input.status === PaymentStatus.SUCCESS) {
+      return {
+        outcome: "SUCCESS",
+        paymentId: input.id,
+        reference: input.billReference,
+        providerReference: input.providerReference
+      }
+    }
+
+    if(input.status !== PaymentStatus.PROCESSING) {
+      return {
+        outcome: "FAILED",
+        paymentId: input.id,
+        reference: input.billReference,
+        providerReference: input.providerReference,
+        reason: input.failureReason
+      }
+    }
+
+    const minAgeMs = option.minAgeMs ?? 45000;
+    const ageMs = Date.now() - input.updatedAt.getTime();
+
+    if(ageMs < minAgeMs) {
+      return {
+        outcome: "PENDING",
+        paymentId: input.id,
+        reference: input.billReference,
+        providerReference: input.providerReference
+      }
+    }
+
+    const lookupRef = input.providerReference ?? input.billReference;
+    let statusRef: ICheckBillStatusResponse | null = null;
+
+    try {
+     statusRef = await this.safeHavenService.checkBillStatus(lookupRef);
+    } catch(errro) {
+      this.logger.warn("Provider failed to process request");
+      return {
+        outcome: "PENDING",
+        paymentId: input.id,
+        reference: input.billReference,
+        providerReference: input.providerReference
+      }
+    }
+
+    if(statusRef && statusRef.status === TransactionStatus.COMPLETED) {
+      const resolvedProviderRef = statusRef.reference || input.providerReference || input.billReference;
+      const paidAt = new Date();
+
+      await this.prisma.$transaction(async (tx) => {
+        await tx.billPayment.updateMany({
+          where: {id: input.id, status: PaymentStatus.PROCESSING},
+          data: {
+            status: PaymentStatus.SUCCESS,
+            providerReference: resolvedProviderRef,
+            providerStatus: statusRef.status,
+            providerResponse: statusRef.rawResponse,
+            paidAt
+          }
+        })
+
+        await tx.userBill.updateMany({
+          where: {id: input.userBillId, status: {not: BillStatus.PAID}},
+          data: {status: BillStatus.PAID}
+        })
+      })
+    }
+    
     return {
       outcome: "PENDING",
       paymentId: input.id,
