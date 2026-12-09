@@ -16,8 +16,8 @@ import {
   SyncStatistics,
 } from './common/interfaces';
 import { formatSequentialBillCode } from './common/utils';
-import { KudaService } from './kuda/services';
-// import { SafeHavenService } from './safe-haven/services';
+// import { KudaService } from './kuda/services';
+import { SafeHavenService } from './safe-haven/services';
 
 interface BillSyncResult {
   created: boolean;
@@ -38,8 +38,8 @@ export class ProviderSyncService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly kuda: KudaService,
-    // private readonly safeHaven: SafeHavenService,
+    // private readonly kuda: KudaService,
+    private readonly safeHaven: SafeHavenService,
     private readonly envService: EnvService,
   ) {}
 
@@ -57,16 +57,16 @@ export class ProviderSyncService {
     if (!provider) {
       throw new NotFoundException(`Provider ${options.providerId} not found`);
     }
-    // if (provider.provider !== ExternalProvider.SAFE_HAVEN) {
-    //   throw new BadRequestException(
-    //     `Provider ${provider.name} is not supported by the Safe Haven sync`,
-    //   );
-    // }
-    if (provider.provider !== ExternalProvider.KUDA) {
+    if (provider.provider !== ExternalProvider.SAFE_HAVEN) {
       throw new BadRequestException(
-        `Provider ${provider.name} is not supported by the Kuda sync`,
+        `Provider ${provider.name} is not supported by the Safe Haven sync`,
       );
     }
+    // if (provider.provider !== ExternalProvider.KUDA) {
+    //   throw new BadRequestException(
+    //     `Provider ${provider.name} is not supported by the Kuda sync`,
+    //   );
+    // }
     if (!provider.isActive) {
       throw new BadRequestException(`Provider ${provider.name} is inactive`);
     }
@@ -88,8 +88,8 @@ export class ProviderSyncService {
       );
     }
 
-    // const billers = await this.safeHaven.fetchAllAvailableBills();
-    const billers = await this.kuda.fetchAllAvailableBills();
+    const billers = await this.safeHaven.fetchAllAvailableBills();
+    // const billers = await this.kuda.fetchAllAvailableBills();
     if (billers.length === 0) {
       throw new BadRequestException(
         'Kuda returned an empty catalogue; no records were changed',

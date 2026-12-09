@@ -12,6 +12,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtGuard, RolesGuard } from './shared/common/guards';
 import { WalletModule } from './wallet/wallet.module';
 import { TransactionModule } from './transaction/transaction.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { TransactionModule } from './transaction/transaction.module';
     EnvModule,
     WalletModule,
     TransactionModule,
+    ScheduleModule.forRoot()
   ],
   controllers: [AppController],
   providers: [

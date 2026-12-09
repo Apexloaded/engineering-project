@@ -5,10 +5,11 @@ import { SafeHavenModule } from '@/providers/safe-haven/safe-haven.module';
 import { WalletModule } from '@/wallet/wallet.module';
 import { ProvidersModule } from '@/providers/providers.module';
 import { KudaModule } from '@/providers/kuda/kuda.module';
+import { BillWorker } from './bills.worker';
 
 @Module({
   imports: [WalletModule, SafeHavenModule, KudaModule, ProvidersModule],
   controllers: [BillsController],
-  providers: [BillService],
+  providers: [BillService, BillWorker],
 })
 export class BillsModule { }

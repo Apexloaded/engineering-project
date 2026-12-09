@@ -15,6 +15,7 @@ import {
   PaymentStatus,
   Prisma,
   Role,
+  TransactionStatus,
 } from '@/generated/prisma/client';
 import { ListCategoryResponse } from './dto/list-category.dto';
 import { plainToInstance } from 'class-transformer';
@@ -27,6 +28,7 @@ import { BillPurchaseUncertainError } from './errors/bill-purchase-uncertain.err
 import { SafeHavenService } from '@/providers/safe-haven/services';
 import { generateExternalRef } from '@/shared/common/utils';
 import { EnvService } from '@/config/env.service';
+import { ICheckBillStatusResponse } from '@/providers/common';
 
 type BillerWithCategory = Biller & { category: BillCategory };
 type PurchaseTarget = { biller: BillerWithCategory; bill: Bill | null };
@@ -48,6 +50,23 @@ interface PurchaseExecution {
   existingUserBillId?: string;
   customerReference?: string;
 }
+
+export type ReconcileOutcome = "SUCCESS" | "FAILED" | "PENDING";
+
+export interface ReconcilePaymentResult {
+  outcome: ReconcileOutcome;
+  paymentId: string;
+  reference: string;
+  providerReference: string | null;
+  reason?: string | null
+}
+
+type PaymentRecordInput = Prisma.BillPaymentGetPayload<{
+  include: {
+    userBill: { select: { id: true, origin: true, status: true } },
+    billPaymentProviderConfig: { select: { id: true, providerId: true } }
+  }
+}>
 
 @Injectable()
 export class BillService {
@@ -291,7 +310,6 @@ export class BillService {
         );
       }
 
-
       await this.markFailed(payment.id, userBillId, ownsUserBill, err.message);
       throw new BadRequestException(`Payment failed: ${err.message}`);
     }
@@ -329,6 +347,35 @@ export class BillService {
       where: { id: payment.id },
       include: { userBill: true, biller: true, bill: true },
     });
+  }
+
+  async initReconciliation(options?: {
+    batchSize?: number;
+    minAgeMs?: number;
+  }): Promise<{
+    checked: number,
+    finalized: number,
+    failed: number,
+    stillPending: number
+  }> {
+    return {
+      checked: 0,
+      finalized: 0,
+      failed: 0,
+      stillPending: 0,
+    }
+  }
+
+  private async reconcilePaymentRecord(
+    input: PaymentRecordInput,
+    option: { minAgeMs: number }
+  ): Promise<ReconcilePaymentResult> {
+    return {
+      outcome: "PENDING",
+      paymentId: input.id,
+      reference: input.billReference,
+      providerReference: input.providerReference,
+    }
   }
 
   private async getProviderBiller(billerCode: string, billId?: string) {
